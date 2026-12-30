@@ -2,11 +2,12 @@
  * Ecrã inicial: o caminho da unidade atual, com uma lição por círculo.
  * Em cima, as estatísticas do dia e a faixa da unidade; a lição atual tem «Começar».
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { IndexedUnit, PublishedLesson } from '../../domain/schemas.ts';
 import { contentRepo } from '../../data/contentRepo.ts';
 import { computeLessonStates, currentStreak, localDate, nextLesson, orderedUnits, type LessonState, type UnitState } from '../../engine/progression.ts';
-import { useAppData } from '../AppState.tsx';
+import { useApp, useAppData } from '../AppState.tsx';
+import { openChest } from '../../data/progressRepo.ts';
 import { Card, Icon } from '../components/common.tsx';
 import { Mascot } from '../components/Mascot.tsx';
 import { SeasonDeco, SeasonFx, useSeason } from '../components/Season.tsx';
@@ -29,6 +30,8 @@ export function kindOf(l: PublishedLesson | undefined): LessonKind {
   if (/hist[óo]ria|conto|relato/i.test(l.title) || l.exercises.some((e) => e.type === 'comprehension' && e.kind === 'text')) return 'story';
   return 'lesson';
 }
+/** XP de cada baú a meio da unidade. */
+export const CHEST_XP = 10;
 const KIND_ICON: Record<LessonKind, string> = { lesson: 'star', practice: 'dumbbell', review: 'review', challenge: 'trophy', story: 'book' };
 const KIND_LABEL: Record<LessonKind, string> = { lesson: 'Lição', practice: 'Prática', review: 'Revisão', challenge: 'Desafio', story: 'História' };
 
@@ -136,15 +139,17 @@ function UnitBanner({ unit, sectionOrder, sectionId }: { unit: IndexedUnit; sect
         <p className="unit-banner-eyebrow">Secção {sectionOrder}, unidade {unit.order}</p>
         <p className="unit-banner-title">{unit.title}</p>
       </div>
-      <a className="unit-banner-guide" href={href.course(sectionId)} aria-label={`Ver todas as lições da unidade ${unit.title}`}>
-        <Icon name="book" size={26} />
+      <a className="unit-banner-guide" href={href.guide(unit.id)} aria-label={`Guia da unidade ${unit.title}`} data-section={sectionId}>
+        <Icon name="book" size={26} /><span className="unit-banner-guide-label">Guia</span>
       </a>
     </div>
   );
 }
 
 function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: string; state: UnitState }) {
-  const { completed, settings } = useAppData();
+  const { completed, settings, chests } = useAppData();
+  const app = useApp();
+  const [chestMsg, setChestMsg] = useState<string | null>(null);
   const season = useSeason();
   const [lessons, setLessons] = useState<Map<string, PublishedLesson>>(new Map());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -165,6 +170,16 @@ function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: 
   // A mascote fica junto à lição atual, do lado contrário ao ziguezague.
   const currentPos = Math.max(0, unit.lessonIds.indexOf(currentId ?? ''));
   const mascotPos = Math.min(unit.lessonIds.length - 1, currentPos + 2);
+  // Baú a meio da unidade: abre-se depois das lições anteriores e dá XP uma vez.
+  const chestAt = unit.lessonIds.length >= 4 ? Math.floor(unit.lessonIds.length / 2) : -1;
+  const chestId = `${unit.id}-mid`;
+  const chestReady = chestAt > 0 && unit.lessonIds.slice(0, chestAt).every((id) => completed.has(id));
+  const chestOpen = chests.has(chestId);
+  const claim = async () => {
+    if (!chestReady || chestOpen) return;
+    if (await openChest(chestId, CHEST_XP)) setChestMsg(`Baú aberto: +${CHEST_XP} XP!`);
+    await app.refresh();
+  };
 
   return (
     <ol className="trail" aria-label={`Lições da unidade ${unit.title}`}>
@@ -178,7 +193,17 @@ function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: 
         const open = openId === id;
         const stateText = st === 'completed' ? 'concluída' : st === 'available' ? 'disponível' : 'bloqueada';
         return (
-          <li key={id} ref={isCurrent ? currentRef : undefined} className="trail-item" style={{ '--x': x, '--i': Math.min(i, 12) } as CSSProperties}>
+          <Fragment key={id}>
+          {i === chestAt && (
+            <li className="trail-item trail-mid" style={{ '--x': -x, '--i': Math.min(i, 12) } as CSSProperties}>
+              <button type="button" className={`trail-chest ${chestOpen ? 'open' : chestReady ? 'ready' : ''}`} disabled={!chestReady || chestOpen} onClick={() => void claim()}
+                aria-label={chestOpen ? 'Baú aberto' : chestReady ? `Abrir o baú (+${CHEST_XP} XP)` : 'Baú: conclua as lições anteriores para o abrir'}>
+                <Icon name="chest" size={38} />
+              </button>
+              {chestMsg && <p className="chest-msg" role="status">{chestMsg}</p>}
+            </li>
+          )}
+          <li ref={isCurrent ? currentRef : undefined} className="trail-item" style={{ '--x': x, '--i': Math.min(i, 12) } as CSSProperties}>
             {isCurrent && (
               <a className="trail-start" href={href.lesson(id)} aria-label={`Começar: ${title}`}>Começar</a>
             )}
@@ -205,8 +230,19 @@ function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: 
               <span className={`trail-deco ${x > 0 ? 'left' : 'right'}`} aria-hidden="true"><SeasonDeco season={season} index={i} /></span>
             )}
           </li>
+          </Fragment>
         );
       })}
+      <li className="trail-item trail-review" style={{ '--x': 0, '--i': Math.min(unit.lessonIds.length, 12) } as CSSProperties}>
+        {allDone ? (
+          <a className="trail-node node-available kind-review unit-review" href={href.unitReview(unit.id)} aria-label={`Revisão da unidade ${unit.title}`}>
+            <Icon name="trophy" size={32} />
+          </a>
+        ) : (
+          <span className="trail-node node-locked kind-review unit-review" role="img" aria-label="Revisão da unidade — conclua todas as lições da unidade"><Icon name="trophy" size={30} /></span>
+        )}
+        <span className="trail-review-label small">Revisão da unidade</span>
+      </li>
       <li className="trail-item trail-end" style={{ '--x': 0, '--i': Math.min(unit.lessonIds.length, 12) } as CSSProperties}>
         <span className={`trail-chest ${allDone ? 'open' : ''}`} role="img" aria-label={allDone ? 'Unidade concluída' : 'Fim da unidade'}>
           <Icon name="chest" size={38} />

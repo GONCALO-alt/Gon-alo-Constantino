@@ -445,7 +445,8 @@ a.home-stat { color: var(--text); }
 .unit-banner-text { flex: 1; padding: 14px 18px; min-width: 0; }
 .unit-banner-eyebrow { margin: 0; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
 .unit-banner-title { margin: 2px 0 0; font-size: 1.25rem; font-weight: 800; line-height: 1.25; }
-.unit-banner-guide { display: grid; place-items: center; padding: 0 18px; color: #fff; border-left: 2px solid rgb(0 0 0 / 15%); }
+.unit-banner-guide { display: grid; place-items: center; gap: 2px; padding: 0 16px; color: #fff; border-left: 2px solid rgb(0 0 0 / 15%); text-decoration: none; }
+.unit-banner-guide-label { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .banner-s1 { --banner: #1c9fd6; --banner-dark: #167fae; }
 .banner-s2 { --banner: #4bae32; --banner-dark: #3a8c25; }
 .banner-s3 { --banner: #8e5bd8; --banner-dark: #7044b4; }
@@ -776,3 +777,20 @@ a.home-stat { color: var(--text); }
 .runner .token.new { color: var(--new); border-color: color-mix(in srgb, var(--new) 45%, var(--line)); box-shadow: 0 4px 0 color-mix(in srgb, var(--new) 35%, var(--line)); }
 .runner .token.used.new { color: transparent; }
 
+
+/* Guia da unidade, baú a meio e revisão da unidade */
+.new-word-tag { color: #8b5cf6; background: rgb(139 92 246 / 14%); }
+.guide-banner { margin: 10px 0 16px; align-items: center; padding-right: 16px; }
+.guide-banner h1 { margin: 0; }
+.guide-section { margin: 0 0 22px; }
+.guide-section h2 { font-size: 1.1rem; margin: 0 0 10px; }
+.guide-phrases, .guide-words { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.guide-phrases li, .guide-words li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 2px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.guide-phrases p, .guide-words p { margin: 0; }
+button.trail-chest { border: 0; cursor: default; font: inherit; }
+.trail-chest.ready { cursor: pointer; color: #fff; background: #f0b400; box-shadow: 0 6px 0 #c48f00; animation: wiggle 1.2s ease infinite; }
+[data-motion="reduce"] .trail-chest.ready { animation: none; }
+.chest-msg { margin: 6px 0 0; font-weight: 800; color: #c48f00; text-align: center; }
+.trail-review { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.trail-review-label { font-weight: 700; color: var(--muted); }
+a.unit-review { text-decoration: none; }

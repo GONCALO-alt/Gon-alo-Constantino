@@ -189,6 +189,7 @@ export function ExerciseRunner({ exercises, speechRate, audioEnabled, speakAnswe
         <div key={`${ex.id}-${session.position}`} data-exercise-id={ex.id} className={`ex-stage ${result?.verdict === 'incorrect' ? 'shake' : ''}`}>
           {isRetry && <p className="retry-tag">Vamos rever este outra vez</p>}
           {!isRetry && ex.id.startsWith('review-') && <p className="retry-tag">Palavra para rever: de uma lição anterior</p>}
+          {!isRetry && ex.id.startsWith('intro-') && <p className="retry-tag new-word-tag">✨ Palavra nova</p>}
           <h1 className="instruction">{ex.instruction}</h1>
           <WordPoolContext.Provider value={pools}>
             <ExerciseView exercise={ex} locked={!!result || !!selfCheck}

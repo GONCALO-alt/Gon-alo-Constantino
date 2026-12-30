@@ -220,6 +220,31 @@ export interface ReviewAnswer {
   exerciseType: ExerciseAttempt['exerciseType'];
 }
 
+/** Baús do percurso já abertos (IDs). */
+export async function getOpenedChests(): Promise<Set<string>> {
+  const db = await getDB();
+  const m = await db.get('meta', 'chests');
+  return new Set((m?.value as string[] | undefined) ?? []);
+}
+
+/** Abre um baú do percurso: dá XP uma única vez. Devolve false se já estava aberto. */
+export async function openChest(id: string, xp: number, at = Date.now()): Promise<boolean> {
+  const db = await getDB();
+  const tx = db.transaction(['meta', 'profile', 'dailyStats'], 'readwrite');
+  const meta = tx.objectStore('meta');
+  const list = ((await meta.get('chests'))?.value as string[] | undefined) ?? [];
+  if (list.includes(id)) { await tx.done; return false; }
+  await meta.put({ key: 'chests', value: [...list, id] });
+  const date = localDate(new Date(at));
+  const ds = tx.objectStore('dailyStats');
+  await ds.put(upsertDaily(await ds.get(date), date, { xp }));
+  const ps = tx.objectStore('profile');
+  const profile = (await ps.get(LOCAL_USER_ID))!;
+  await ps.put({ ...profile, totalXp: profile.totalXp + xp });
+  await tx.done;
+  return true;
+}
+
 export async function recordReviewSession(answers: ReviewAnswer[], xp: number, startedAt: number, endedAt: number, countUnits: UnitCounter = () => 0): Promise<CompletionOutcome> {
   const db = await getDB();
   const tx = db.transaction(['profile', 'attempts', 'reviews', 'dailyStats', 'achievements', 'sessions', 'lessonProgress'], 'readwrite');

@@ -23,6 +23,8 @@ export interface AppData {
   savedWords: Set<string>;
   /** Número de exercícios na lista «Os meus erros». */
   mistakes: number;
+  /** Baús do percurso já abertos. */
+  chests: Set<string>;
 }
 
 interface Ctx {
@@ -38,7 +40,7 @@ interface Ctx {
 const AppContext = createContext<Ctx | null>(null);
 
 async function load(): Promise<AppData> {
-  const [index, profile, settings, completedRaw, dueReviews, reviews, daily, saved, attempts] = await Promise.all([
+  const [index, profile, settings, completedRaw, dueReviews, reviews, daily, saved, attempts, chests] = await Promise.all([
     contentRepo.loadIndex(),
     repo.getProfile(),
     repo.getSettings(),
@@ -48,6 +50,7 @@ async function load(): Promise<AppData> {
     repo.getDailyStats(),
     repo.getSavedWords(),
     repo.getAllAttempts(),
+    repo.getOpenedChests(),
   ]);
   const completed = withPreparedLessons(index, completedRaw);
   const today = localDate();
@@ -59,6 +62,7 @@ async function load(): Promise<AppData> {
     todayXp: daily.find((d) => d.date === today)?.xp ?? 0,
     savedWords: new Set(saved.map((w) => w.vocabId)),
     mistakes: openMistakes(attempts).length,
+    chests,
   };
 }
 

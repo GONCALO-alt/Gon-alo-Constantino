@@ -5,14 +5,15 @@
 import { useEffect, useState } from 'react';
 
 /** Tipos de sessão de revisão: vocabulário, palavras difíceis, gramática, os meus erros, o meu dicionário. */
-export type ReviewMode = 'vocab' | 'hard' | 'grammar' | 'mistakes' | 'saved';
+export type ReviewMode = 'vocab' | 'hard' | 'grammar' | 'mistakes' | 'saved' | 'unit';
 
 export type Route =
   | { name: 'home' }
   | { name: 'course'; sectionId?: string }
   | { name: 'lesson'; lessonId: string }
   | { name: 'review' }
-  | { name: 'reviewSession'; mode: ReviewMode }
+  | { name: 'reviewSession'; mode: ReviewMode; unitId?: string }
+  | { name: 'guide'; unitId: string }
   | { name: 'profile' }
   | { name: 'stats' }
   | { name: 'settings' }
@@ -30,11 +31,13 @@ export function parseRoute(hash: string): Route {
     case 'licao': return parts[1] ? { name: 'lesson', lessonId: parts[1] } : { name: 'notFound', path };
     case 'revisao':
       if (parts[1] === 'sessao') {
+        if (parts[2] === 'unidade' && parts[3]) return { name: 'reviewSession', mode: 'unit', unitId: parts[3] };
         const mode: ReviewMode = parts[2] === 'gramatica' ? 'grammar' : parts[2] === 'dificeis' ? 'hard'
           : parts[2] === 'erros' ? 'mistakes' : parts[2] === 'guardadas' ? 'saved' : 'vocab';
         return { name: 'reviewSession', mode };
       }
       return { name: 'review' };
+    case 'guia': return parts[1] ? { name: 'guide', unitId: parts[1] } : { name: 'notFound', path };
     case 'perfil': return { name: 'profile' };
     case 'estatisticas': return { name: 'stats' };
     case 'definicoes': return { name: 'settings' };
@@ -50,7 +53,9 @@ export const href = {
   course: (sectionId?: string) => (sectionId ? `#/curso/${sectionId}` : '#/curso'),
   lesson: (id: string) => `#/licao/${id}`,
   review: () => '#/revisao',
-  reviewSession: (mode: ReviewMode) => `#/revisao/sessao/${({ grammar: 'gramatica', hard: 'dificeis', mistakes: 'erros', saved: 'guardadas', vocab: 'vocabulario' } as const)[mode]}`,
+  reviewSession: (mode: Exclude<ReviewMode, 'unit'>) => `#/revisao/sessao/${({ grammar: 'gramatica', hard: 'dificeis', mistakes: 'erros', saved: 'guardadas', vocab: 'vocabulario' } as const)[mode]}`,
+  unitReview: (unitId: string) => `#/revisao/sessao/unidade/${unitId}`,
+  guide: (unitId: string) => `#/guia/${unitId}`,
   profile: () => '#/perfil',
   stats: () => '#/estatisticas',
   settings: () => '#/definicoes',

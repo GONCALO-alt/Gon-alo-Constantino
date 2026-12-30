@@ -172,7 +172,7 @@ export function exerciseTypeLabel(t: string): string {
 // ---------------------------------------------------------------------------
 const GRAMMAR_TYPES = new Set(['conjugation', 'articleChoice', 'fillBlank', 'findError', 'wordOrder']);
 
-export function ReviewSessionScreen({ mode }: { mode: ReviewMode }) {
+export function ReviewSessionScreen({ mode, unitId }: { mode: ReviewMode; unitId?: string }) {
   const { app, state, error } = useReviewData();
   /** Para cada exercício: o item da revisão espaçada e, no treino dos erros, o exercício original. */
   const [exercises, setExercises] = useState<{ list: Exercise[]; itemOf: Map<string, string>; origin: Map<string, { exerciseId: string; lessonId: string | null }> } | null>(null);
@@ -200,6 +200,23 @@ export function ReviewSessionScreen({ mode }: { mode: ReviewMode }) {
       });
       return;
     }
+    if (mode === 'unit') {
+      // Revisão da unidade: as palavras ensinadas (e revistas) nas lições desta unidade.
+      const unit = app.index.sections.flatMap((x) => x.units).find((u) => u.id === unitId);
+      const boxes = new Map(state.reviews.map((r) => [r.itemId, r.box]));
+      void contentRepo.loadLessons(unit?.lessonIds ?? []).then((ls) => {
+        const ids = [...new Set(ls.flatMap((l) => [...l.newVocabulary.map((v) => v.id), ...l.reviewVocabulary]))].filter((id) => state.vocab.has(id));
+        const known = ids.filter((id) => boxes.has(id));
+        const words = shuffle(known.length >= 3 ? known : ids, rnd).slice(0, 15);
+        const list = words.map((id) => {
+          const ex = buildReviewExercise(state.vocab.get(id)!, pool, rnd, boxes.get(id) ?? 0);
+          itemOf.set(ex.id, id);
+          return ex;
+        });
+        setExercises({ list, itemOf, origin });
+      }, () => setExercises({ list: [], itemOf, origin }));
+      return;
+    }
     if (mode === 'saved') {
       const boxes = new Map(state.reviews.map((r) => [r.itemId, r.box]));
       const words = shuffle([...app.savedWords].filter((id) => state.vocab.has(id)), rnd).slice(0, 15);
@@ -225,7 +242,7 @@ export function ReviewSessionScreen({ mode }: { mode: ReviewMode }) {
       return ex;
     });
     setExercises({ list, itemOf, origin });
-  }, [state, exercises, mode, app]);
+  }, [state, exercises, mode, app, unitId]);
 
   const pctLabel = useMemo(() => (done ? Math.round((done.correct / Math.max(1, done.total)) * 100) : 0), [done]);
 
@@ -257,7 +274,7 @@ export function ReviewSessionScreen({ mode }: { mode: ReviewMode }) {
         </dl>
         {done.outcome.newAchievements.map((a) => <p key={a.id} className="card achievement-new"><span aria-hidden="true">{a.icon}</span> <strong>{a.title}</strong> — {a.description}</p>)}
         <div className="row">
-          <a className="btn btn-primary" href={href.review()}>Voltar à revisão</a>
+          {mode === 'unit' ? <a className="btn btn-primary" href={href.home()}>Voltar ao percurso</a> : <a className="btn btn-primary" href={href.review()}>Voltar à revisão</a>}
           <a className="btn btn-secondary" href={href.home()}>Início</a>
         </div>
       </div>
@@ -265,12 +282,12 @@ export function ReviewSessionScreen({ mode }: { mode: ReviewMode }) {
   }
 
   return (
-    <ExerciseRunner title="Revisão" exercises={withIntroExercises(
+    <ExerciseRunner title={mode === 'unit' ? 'Revisão da unidade' : 'Revisão'} exercises={withIntroExercises(
       exercises.list,
       app.settings.introNewWords === false ? [] : state.reviews.filter((r) => r.correct === 0).map((r) => state.vocab.get(r.itemId)).filter((v): v is ReviewVocab => !!v),
     )}
       speechRate={app.settings.speechRate} audioEnabled={app.settings.audioEnabled} speakAnswers={app.settings.speakAnswers} lenientAccents={app.settings.lenientAccents}
-      onExit={() => navigate(href.review())}
+      onExit={() => navigate(mode === 'unit' ? href.home() : href.review())}
       onFinish={async (answers: RunnerAnswer[]) => {
         setSaving(true);
         const correct = answers.filter((a) => a.result.verdict !== 'incorrect').length;

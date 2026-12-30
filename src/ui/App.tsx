@@ -6,6 +6,7 @@ import { href, useRoute, type Route } from './router.ts';
 import { CourseScreen } from './screens/CourseScreen.tsx';
 import { GamesScreen } from './screens/GamesScreen.tsx';
 import { DictionaryScreen, SearchScreen } from './screens/WordsScreens.tsx';
+import { GuideScreen } from './screens/GuideScreen.tsx';
 import { HomeScreen } from './screens/HomeScreen.tsx';
 import { LessonScreen } from './screens/LessonScreen.tsx';
 import { ProfileScreen, SettingsScreen, StatsScreen } from './screens/ProfileScreens.tsx';
@@ -24,7 +25,8 @@ const NAV = [
 ] as const;
 
 function activeKey(r: Route): string {
-  if (r.name === 'reviewSession') return 'review';
+  if (r.name === 'reviewSession') return r.mode === 'unit' ? 'home' : 'review';
+  if (r.name === 'guide') return 'home';
   if (r.name === 'settings') return 'profile';
   if (r.name === 'search' || r.name === 'dictionary') return 'review';
   return r.name;
@@ -36,7 +38,8 @@ function Screen({ route }: { route: Route }) {
     case 'course': return <CourseScreen sectionId={route.sectionId} />;
     case 'lesson': return <LessonScreen lessonId={route.lessonId} />;
     case 'review': return <ReviewScreen />;
-    case 'reviewSession': return <ReviewSessionScreen mode={route.mode} />;
+    case 'reviewSession': return <ReviewSessionScreen key={route.unitId ?? route.mode} mode={route.mode} unitId={route.unitId} />;
+    case 'guide': return <GuideScreen unitId={route.unitId} />;
     case 'profile': return <ProfileScreen />;
     case 'stats': return <StatsScreen />;
     case 'settings': return <SettingsScreen />;
