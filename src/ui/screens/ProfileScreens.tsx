@@ -399,34 +399,51 @@ function Reminders() {
       setMsg(`Não foi possível: ${(e as Error).message}`);
     } finally { setBusy(false); }
   };
-  const why = support === 'install' ? 'No iPhone, os lembretes só funcionam com a app no ecrã principal: no Safari, toque em Partilhar → «Adicionar ao ecrã principal» e abra a app a partir do ícone.'
-    : support === 'browser' ? 'Este navegador não suporta notificações.'
-      : support === 'server' ? 'Os lembretes só funcionam na app publicada na Cloudflare (o endereço …workers.dev), com internet.' : null;
+  const on = !!s.notificationsEnabled && support === 'ok';
   return (
     <Card>
       <h2>Notificações</h2>
-      <Toggle label="Lembretes de estudo" hint={why ?? 'Uma notificação por dia, à hora que escolher, só nos dias em que ainda não estudou. Fica guardada na sua conta Cloudflare apenas a inscrição de notificações, a hora e o fuso horário.'}
-        checked={!!s.notificationsEnabled && support === 'ok'} disabled={support !== 'ok' || busy} onChange={(v) => void turn(v)} />
-      {support === 'ok' && (
-        <div className="row wrap">
-          <label className="field-inline">Hora:{' '}
-            <select value={hour} disabled={busy} onChange={(e) => {
-              const h = Number(e.target.value);
-              if (s.notificationsEnabled) void turn(true, h); else void app.updateSettings({ reminderHour: h });
-            }}>
-              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-            </select>
-          </label>
-          {s.notificationsEnabled && (
+      <p className="small">Receba um lembrete por dia, à hora que escolher, só nos dias em que ainda não estudou — mesmo com a app fechada.</p>
+      <div className="row wrap">
+        <label className="field-inline">Hora:{' '}
+          <select value={hour} disabled={busy} onChange={(e) => {
+            const h = Number(e.target.value);
+            if (on) void turn(true, h); else void app.updateSettings({ reminderHour: h });
+          }}>
+            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="row wrap">
+        {on ? (
+          <>
+            <span className="small"><strong>✓ Ativas neste dispositivo</strong></span>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => {
-              setMsg((await testReminder()) ? 'Notificação de teste enviada: deve chegar em segundos.' : 'Não foi possível enviar o teste. Desligue e volte a ligar os lembretes.');
+              setMsg((await testReminder()) ? 'Notificação de teste enviada: deve chegar em segundos.' : 'Não foi possível enviar o teste. Desative e volte a ativar as notificações.');
             }}>Enviar teste</button>
-          )}
-        </div>
-      )}
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void turn(false)}>Desativar</button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
+            // Verifica outra vez (pode ter acabado de instalar a app ou de ficar com internet).
+            const now = support === 'ok' ? 'ok' : await pushSupport();
+            setSupport(now);
+            if (now === 'ok') void turn(true);
+            else setMsg(reasonText(now));
+          }}>{busy ? 'A ativar…' : 'Ativar notificações'}</button>
+        )}
+      </div>
       {msg && <p className="small" role="status">{msg}</p>}
+      <p className="muted small">Fica guardada na sua conta Cloudflare apenas a inscrição de notificações deste dispositivo, a hora e o fuso horário.</p>
     </Card>
   );
+}
+
+function reasonText(s: PushSupport): string {
+  if (s === 'install') return 'No iPhone, as notificações só funcionam com a app no ecrã principal: no Safari, toque em Partilhar → «Adicionar ao ecrã principal» e abra a app a partir do ícone.';
+  if (s === 'browser') return 'Este navegador não suporta notificações.';
+  if (s === 'server') return 'Não foi possível falar com o servidor dos lembretes. Confirme que tem internet e que está na app da Cloudflare (o endereço …workers.dev); se acabou de atualizar, feche a app e abra outra vez.';
+  return '';
 }
 
 function Toggle({ label, hint, checked, onChange, disabled }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
