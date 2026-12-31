@@ -1,11 +1,20 @@
-// Publicação na Cloudflare (Workers com ficheiros estáticos): serve a pasta dist/ criada por «npm run build».
+// Publicação na Cloudflare: o Worker serve a pasta dist/ (criada por «npm run build»)
+// e envia os lembretes de estudo (worker/index.ts), de hora a hora.
 {
   "name": "dutchpatch",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": true,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "REMINDERS", "class_name": "Reminders" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Reminders"] }],
+  "triggers": { "crons": ["0 * * * *"] }
 }

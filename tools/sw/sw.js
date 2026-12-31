@@ -105,3 +105,26 @@ self.addEventListener('fetch', (event) => {
     }
   })());
 });
+
+// Lembretes de estudo (Web Push, enviados pelo Worker da Cloudflare).
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
+  event.waitUntil(self.registration.showNotification(data.title || '🇳🇱 Hora do neerlandês!', {
+    body: data.body || 'Uma lição curta chega para hoje.',
+    icon: url('icons/icon-192.png'),
+    badge: url('icons/icon-192.png'),
+    tag: 'dutchpath-reminder',
+    data: { url: data.url || self.registration.scope },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = all.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) return open.focus();
+    return self.clients.openWindow(event.notification.data?.url || self.registration.scope);
+  })());
+});

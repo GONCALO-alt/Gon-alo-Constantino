@@ -5,7 +5,8 @@ import { contentRepo } from '../../data/contentRepo.ts';
 import { getAllAttempts, getAllReviews, recordReviewSession, type CompletionOutcome } from '../../data/progressRepo.ts';
 import { openMistakes, reviewItemOf, type OpenMistake } from '../../engine/mistakes.ts';
 import { withIntroExercises } from '../../engine/teach.ts';
-import { encouragement, XP_RULES } from '../../engine/progression.ts';
+import { markStudiedToday } from '../../services/push.ts';
+import { encouragement, localDate, XP_RULES } from '../../engine/progression.ts';
 import { buildReviewExercise, knownPool, seededRandom, shuffle, type ReviewVocab } from '../../engine/session.ts';
 import { isDue, isHard, isMastered, pickDue, wordStatus, type WordStatus } from '../../engine/srs.ts';
 import { celebrate } from '../../services/sounds.ts';
@@ -290,6 +291,7 @@ export function ReviewSessionScreen({ mode, unitId }: { mode: ReviewMode; unitId
       onExit={() => navigate(mode === 'unit' ? href.home() : href.review())}
       onFinish={async (answers: RunnerAnswer[]) => {
         setSaving(true);
+        if (app.settings.notificationsEnabled) void markStudiedToday(localDate());
         const correct = answers.filter((a) => a.result.verdict !== 'incorrect').length;
         const xp = correct * XP_RULES.reviewPerCorrect + (answers.length ? XP_RULES.reviewSessionBonus : 0);
         const outcome = await recordReviewSession(

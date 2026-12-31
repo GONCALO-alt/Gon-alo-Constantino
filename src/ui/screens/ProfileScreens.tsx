@@ -11,6 +11,7 @@ import { configureSounds, playSound } from '../../services/sounds.ts';
 import { canRecognizeSpeech } from '../../services/speechRecognition.ts';
 import { canPromptInstall, getOfflineState, isIOS, isStandalone, promptInstall, subscribeOffline } from '../../services/offline.ts';
 import { APP_CONFIG } from '../../config/app.ts';
+import { disableReminders, enableReminders, pushSupport, testReminder, type PushSupport } from '../../services/push.ts';
 import { useAppData } from '../AppState.tsx';
 import { Card, formatMinutes, Icon } from '../components/common.tsx';
 import { href } from '../router.ts';
@@ -280,14 +281,11 @@ export function SettingsScreen() {
         </p>
       </Card>
 
-      <Card>
-        <h2>Notificações</h2>
-        <Toggle label="Lembretes de estudo" hint="Ainda não disponível: lembretes fiáveis exigem instalar a aplicação ou um servidor de notificações. Nenhum dado é enviado." checked={false} disabled onChange={() => {}} />
-      </Card>
+      <Reminders />
 
       <Card>
         <h2>Privacidade e dados</h2>
-        <p className="small">Todo o progresso fica guardado <strong>apenas neste navegador</strong> (IndexedDB). Não há conta, nem envio de dados pessoais para servidores.</p>
+        <p className="small">Todo o progresso fica guardado <strong>apenas neste navegador</strong> (IndexedDB). Não há conta, nem envio de dados pessoais para servidores. Se ligar os lembretes, a sua conta Cloudflare guarda só a inscrição de notificações, a hora escolhida, o fuso horário e o dia em que estudou pela última vez.</p>
         <div className="row wrap">
           <button type="button" className="btn btn-secondary" onClick={download}>Exportar os meus dados</button>
           <label className="btn btn-secondary">
@@ -370,6 +368,63 @@ function OfflineCard() {
       )}
       {installMsg && <p className="small" role="status">{installMsg}</p>}
       <p className="small muted">Sem internet, tudo funciona (lições, revisões, efeitos sonoros e progresso), exceto os exercícios de microfone, que ficam desligados. A voz neerlandesa funciona se estiver instalada no telemóvel.</p>
+    </Card>
+  );
+}
+
+/** Lembretes de estudo: uma notificação por dia à hora escolhida, só nos dias em que ainda não estudou. */
+function Reminders() {
+  const app = useAppData();
+  const s = app.settings;
+  const [support, setSupport] = useState<PushSupport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const hour = s.reminderHour ?? 19;
+  useEffect(() => { void pushSupport().then(setSupport); }, []);
+  const turn = async (on: boolean, h = hour) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (on) {
+        const err = await enableReminders(h);
+        if (err) { setMsg(err); return; }
+        await app.updateSettings({ notificationsEnabled: true, reminderHour: h });
+        setMsg(`Lembretes ligados: às ${h}h, nos dias em que ainda não estudou.`);
+      } else {
+        await disableReminders();
+        await app.updateSettings({ notificationsEnabled: false });
+        setMsg('Lembretes desligados.');
+      }
+    } catch (e) {
+      setMsg(`Não foi possível: ${(e as Error).message}`);
+    } finally { setBusy(false); }
+  };
+  const why = support === 'install' ? 'No iPhone, os lembretes só funcionam com a app no ecrã principal: no Safari, toque em Partilhar → «Adicionar ao ecrã principal» e abra a app a partir do ícone.'
+    : support === 'browser' ? 'Este navegador não suporta notificações.'
+      : support === 'server' ? 'Os lembretes só funcionam na app publicada na Cloudflare (o endereço …workers.dev), com internet.' : null;
+  return (
+    <Card>
+      <h2>Notificações</h2>
+      <Toggle label="Lembretes de estudo" hint={why ?? 'Uma notificação por dia, à hora que escolher, só nos dias em que ainda não estudou. Fica guardada na sua conta Cloudflare apenas a inscrição de notificações, a hora e o fuso horário.'}
+        checked={!!s.notificationsEnabled && support === 'ok'} disabled={support !== 'ok' || busy} onChange={(v) => void turn(v)} />
+      {support === 'ok' && (
+        <div className="row wrap">
+          <label className="field-inline">Hora:{' '}
+            <select value={hour} disabled={busy} onChange={(e) => {
+              const h = Number(e.target.value);
+              if (s.notificationsEnabled) void turn(true, h); else void app.updateSettings({ reminderHour: h });
+            }}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+          </label>
+          {s.notificationsEnabled && (
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => {
+              setMsg((await testReminder()) ? 'Notificação de teste enviada: deve chegar em segundos.' : 'Não foi possível enviar o teste. Desligue e volte a ligar os lembretes.');
+            }}>Enviar teste</button>
+          )}
+        </div>
+      )}
+      {msg && <p className="small" role="status">{msg}</p>}
     </Card>
   );
 }

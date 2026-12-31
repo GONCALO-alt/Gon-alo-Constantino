@@ -38,6 +38,8 @@ export interface UserSettings {
   /** Aceitar respostas sem acentos (com aviso) quando o acento não muda o sentido. */
   lenientAccents: boolean;
   notificationsEnabled: boolean;
+  /** Hora local do lembrete de estudo (0–23). */
+  reminderHour?: number;
   reducedMotion: boolean;
   /** Decoração das épocas festivas (Natal, Halloween, Carnaval, Páscoa). */
   seasonalThemes: boolean;

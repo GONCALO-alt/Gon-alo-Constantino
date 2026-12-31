@@ -4,7 +4,7 @@ import { contentRepo } from '../../data/contentRepo.ts';
 import { getAllReviews, recordLessonCompletion, type CompletionOutcome } from '../../data/progressRepo.ts';
 import { buildReviewExercise, knownPool, seededRandom, type ReviewVocab } from '../../engine/session.ts';
 import { pickWordsToReview } from '../../engine/srs.ts';
-import { computeLessonStates, encouragement, lessonXp, nextLesson, orderedUnits } from '../../engine/progression.ts';
+import { computeLessonStates, encouragement, lessonXp, localDate, nextLesson, orderedUnits } from '../../engine/progression.ts';
 import { celebrate } from '../../services/sounds.ts';
 import { canRecognizeSpeech } from '../../services/speechRecognition.ts';
 import { speakingExercisesFor, withSpeaking } from '../../engine/speech.ts';
@@ -16,6 +16,7 @@ import { ExerciseRunner, type RunnerAnswer } from '../exercises/ExerciseRunner.t
 import { makeWordTest, withIntroExercises, type NewWordSource } from '../../engine/teach.ts';
 import { NewWordsContext } from '../components/NewWords.tsx';
 import { duoExercises, lessonLevels } from '../../engine/duo.ts';
+import { markStudiedToday } from '../../services/push.ts';
 import { href, navigate } from '../router.ts';
 
 /** Fases: «running» (exercícios) → «saving» → «done». */
@@ -145,6 +146,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
               answers: answers.map((a) => ({ exerciseId: a.exercise.id, exerciseType: a.exercise.type, verdict: a.result.verdict, answer: a.result.given, vocabRefs: a.exercise.vocabRefs })),
               newVocabIds: lesson.newVocabulary.map((v) => v.id), xp, startedAt, endedAt, levels,
             }, app.countUnits);
+            if (app.settings.notificationsEnabled) void markStudiedToday(localDate());
             setOutcome({ correct, total: answers.length, xp, seconds: Math.round((endedAt - startedAt) / 1000), result, level });
             setPhase('done');
             celebrate(result.newAchievements.length > 0, correct === answers.length);
