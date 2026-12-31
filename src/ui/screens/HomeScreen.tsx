@@ -8,6 +8,7 @@ import { contentRepo } from '../../data/contentRepo.ts';
 import { computeLessonStates, currentStreak, localDate, nextLesson, orderedUnits, type LessonState, type UnitState } from '../../engine/progression.ts';
 import { useApp, useAppData } from '../AppState.tsx';
 import { openChest } from '../../data/progressRepo.ts';
+import { lessonLevels } from '../../engine/duo.ts';
 import { Card, Icon } from '../components/common.tsx';
 import { Mascot } from '../components/Mascot.tsx';
 import { SeasonDeco, SeasonFx, useSeason } from '../components/Season.tsx';
@@ -147,7 +148,7 @@ function UnitBanner({ unit, sectionOrder, sectionId }: { unit: IndexedUnit; sect
 }
 
 function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: string; state: UnitState }) {
-  const { completed, settings, chests } = useAppData();
+  const { completed, settings, chests, levels: levelsDone } = useAppData();
   const app = useApp();
   const [chestMsg, setChestMsg] = useState<string | null>(null);
   const season = useSeason();
@@ -191,7 +192,9 @@ function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: 
         const title = l?.title ?? `Lição ${i + 1}`;
         const x = WAVE[i % WAVE.length]!;
         const open = openId === id;
-        const stateText = st === 'completed' ? 'concluída' : st === 'available' ? 'disponível' : 'bloqueada';
+        const levels = l && settings.duolingoStyle !== false ? lessonLevels(l) : 1;
+        const lvDone = st === 'completed' ? levels : levelsDone.get(id) ?? 0;
+        const stateText = (st === 'completed' ? 'concluída' : st === 'available' ? 'disponível' : 'bloqueada') + (levels > 1 && st !== 'locked' ? `, nível ${lvDone} de ${levels}` : '');
         return (
           <Fragment key={id}>
           {i === chestAt && (
@@ -212,6 +215,11 @@ function UnitTrail({ unit, currentId, state }: { unit: IndexedUnit; currentId?: 
               onClick={() => setOpenId(open ? null : id)}>
               <Icon name={st === 'completed' ? 'check' : st === 'locked' && kind !== 'story' ? 'lock' : KIND_ICON[kind]} size={st === 'locked' && kind !== 'story' ? 26 : 32} />
             </button>
+            {levels > 1 && st !== 'locked' && st !== 'completed' && (
+              <span className="level-badge" aria-hidden="true">
+                {Array.from({ length: levels }, (_, k) => <i key={k} className={k < lvDone ? 'done' : ''} />)}
+              </span>
+            )}
             {open && (
               <div className={`trail-pop pop-${st}`} role="dialog" aria-label={title}>
                 <p className="trail-pop-kind">{KIND_LABEL[kind]} {i + 1} de {unit.lessonIds.length}</p>

@@ -56,10 +56,14 @@ export function ExerciseView(props: ExerciseProps) {
     case 'translate':
       return <TranslateExercise {...props} exercise={ex} />;
     case 'buildSentence':
-      return <TokenExercise {...props} prompt={ex.prompt} tokens={ex.tokens} speakPrompt={false} />;
+      return <TokenExercise {...props} prompt={ex.prompt} tokens={ex.tokens} speakPrompt={false} target={ex.answers[0]} />;
     case 'wordOrder':
-      return <TokenExercise {...props} prompt={ex.translation} tokens={ex.tokens} speakPrompt={false} />;
+      return <TokenExercise {...props} prompt={ex.translation} tokens={ex.tokens} speakPrompt={false} target={ex.tokens.join(' ')} />;
     case 'multipleChoice':
+      // Palavra nova: a palavra em destaque, com áudio e o significado ao tocar.
+      if (ex.id.startsWith('intro-')) {
+        return <OptionsExercise {...props} prompt={<p className="prompt-nl intro-word"><SpeakIf {...props} text={ex.prompt} /> <GlossText text={ex.prompt} /></p>} options={ex.options} />;
+      }
       return <OptionsExercise {...props} prompt={<p className="prompt">{ex.prompt}</p>} options={ex.options} />;
     case 'expression':
       return (
@@ -166,7 +170,7 @@ function TranslateExercise(props: ExerciseProps<ExerciseOf<'translate'>>) {
   return (
     <>
       {useTiles
-        ? <TokenExercise {...props} prompt={ex.prompt} tokens={tiles} speakPrompt={fromNl} glossPrompt={fromNl} lang={fromNl ? 'pt' : 'nl'} />
+        ? <TokenExercise {...props} prompt={ex.prompt} tokens={tiles} speakPrompt={fromNl} glossPrompt={fromNl} lang={fromNl ? 'pt' : 'nl'} target={fromNl ? undefined : ex.answers[0]} />
         : <TranslateText {...props} exercise={ex} />}
       {tiles && !ex.wordBank && !props.locked && (
         <button type="button" className="link-btn input-switch" onClick={toggle}>
@@ -182,7 +186,7 @@ function TranslateText(props: ExerciseProps<ExerciseOf<'translate'>>) {
   const fromNl = ex.direction === 'nl-pt';
   return (
     <div className="exercise">
-      <p className={fromNl ? 'prompt-nl' : 'prompt'}>{fromNl && <SpeakIf {...props} text={ex.prompt} />} {fromNl ? <GlossText text={ex.prompt} /> : ex.prompt}</p>
+      <p className={fromNl ? 'prompt-nl' : 'prompt'}>{fromNl && <SpeakIf {...props} text={ex.prompt} />} {fromNl ? <GlossText text={ex.prompt} /> : <GlossText text={ex.prompt} lang="pt" target={ex.answers[0]} />}</p>
       <TextAnswer {...props} lang={fromNl ? 'pt' : 'nl'} label={fromNl ? 'Tradução em português' : 'Tradução em neerlandês'} />
     </div>
   );
@@ -272,12 +276,14 @@ function DialogueExercise(props: ExerciseProps<ExerciseOf<'dialogue'>>) {
 // ---------------------------------------------------------------------------
 // Peças (banco de palavras / ordenação)
 // ---------------------------------------------------------------------------
-function TokenExercise({ exercise, locked, onResponse, prompt, tokens, speakPrompt, speechRate, audioEnabled, glossPrompt = false, lang = 'nl' }: ExerciseProps & {
+function TokenExercise({ exercise, locked, onResponse, prompt, tokens, speakPrompt, speechRate, audioEnabled, glossPrompt = false, lang = 'nl', target }: ExerciseProps & {
   prompt: string; tokens: string[]; speakPrompt: boolean;
   /** O enunciado está em neerlandês: palavras clicáveis com tradução. */
   glossPrompt?: boolean;
   /** Língua das peças. */
   lang?: 'nl' | 'pt';
+  /** Enunciado em português: a resposta neerlandesa (para as dicas ao tocar nas palavras). */
+  target?: string;
 }) {
   const bank = useMemo(() => shuffle(tokens.map((t, i) => ({ t, i })), seededRandom(seedOf(exercise.id))), [exercise.id, tokens]);
   const isNew = useIsNewWord();
@@ -289,7 +295,7 @@ function TokenExercise({ exercise, locked, onResponse, prompt, tokens, speakProm
   };
   return (
     <div className="exercise">
-      <p className={speakPrompt ? 'prompt-nl' : 'prompt'}>{speakPrompt && audioEnabled && <SpeakButton text={prompt} rate={speechRate} />} {glossPrompt ? <GlossText text={prompt} /> : prompt}</p>
+      <p className={speakPrompt ? 'prompt-nl' : 'prompt'}>{speakPrompt && audioEnabled && <SpeakButton text={prompt} rate={speechRate} />} {glossPrompt ? <GlossText text={prompt} /> : target ? <GlossText text={prompt} lang="pt" target={target} /> : prompt}</p>
       <div className="token-line" aria-label="A sua resposta" aria-live="polite">
         {chosen.length === 0 && <span className="token-hint muted small">Toque nas palavras abaixo para construir a frase.</span>}
         {chosen.map((i, pos) => (

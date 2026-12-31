@@ -25,6 +25,8 @@ export interface AppData {
   mistakes: number;
   /** Baús do percurso já abertos. */
   chests: Set<string>;
+  /** Lições começadas com níveis por fazer: ID → níveis feitos. */
+  levels: Map<string, number>;
 }
 
 interface Ctx {
@@ -40,7 +42,7 @@ interface Ctx {
 const AppContext = createContext<Ctx | null>(null);
 
 async function load(): Promise<AppData> {
-  const [index, profile, settings, completedRaw, dueReviews, reviews, daily, saved, attempts, chests] = await Promise.all([
+  const [index, profile, settings, completedRaw, dueReviews, reviews, daily, saved, attempts, chests, levels] = await Promise.all([
     contentRepo.loadIndex(),
     repo.getProfile(),
     repo.getSettings(),
@@ -51,6 +53,7 @@ async function load(): Promise<AppData> {
     repo.getSavedWords(),
     repo.getAllAttempts(),
     repo.getOpenedChests(),
+    repo.getLessonLevels(),
   ]);
   const completed = withPreparedLessons(index, completedRaw);
   const today = localDate();
@@ -63,6 +66,7 @@ async function load(): Promise<AppData> {
     savedWords: new Set(saved.map((w) => w.vocabId)),
     mistakes: openMistakes(attempts).length,
     chests,
+    levels,
   };
 }
 

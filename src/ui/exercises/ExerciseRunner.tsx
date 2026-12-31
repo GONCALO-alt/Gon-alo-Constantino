@@ -167,7 +167,7 @@ export function ExerciseRunner({ exercises, speechRate, audioEnabled, speakAnswe
         </button>
         <ProgressBar value={progressFraction(session)} label={`Progresso em ${title}`} tone="go" />
         <button type="button" className="help-btn" onClick={() => setHelpOpen(true)} aria-haspopup="dialog" aria-label="Traduções e explicações">
-          <Icon name="book" size={20} /> <span>Traduções</span>
+          <Icon name="book" size={20} />
         </button>
       </header>
       {helpOpen && (

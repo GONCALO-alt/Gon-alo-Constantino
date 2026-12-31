@@ -236,6 +236,7 @@ export function SettingsScreen() {
         </fieldset>
         <Toggle label="Navegação livre" hint="Desbloqueia todas as unidades (útil se já tem conhecimentos)." checked={s.freeNavigation} onChange={(v) => app.updateSettings({ freeNavigation: v })} />
         <Toggle label="Tolerância a acentos" hint="Aceita respostas sem acentos, com um aviso." checked={s.lenientAccents} onChange={(v) => app.updateSettings({ lenientAccents: v })} />
+        <Toggle label="Estilo Duolingo" hint="Mais frases para traduzir com peças, palavras novas com três significados para escolher, e cada lição com 3 níveis (cada nível com mais frases em neerlandês)." checked={s.duolingoStyle !== false} onChange={(v) => app.updateSettings({ duolingoStyle: v })} />
         <Toggle label="Traduzir cada palavra nova antes de a usar" hint="Antes de um exercício com uma palavra que ainda não conhece, aparece «Traduza para português.» com essa palavra: toque nela para ver o significado." checked={s.introNewWords !== false} onChange={(v) => app.updateSettings({ introNewWords: v })} />
         <Toggle label="Reduzir animações" checked={s.reducedMotion} onChange={(v) => app.updateSettings({ reducedMotion: v })} />
         <Toggle label="Decoração das épocas festivas" hint="Halloween (outubro), Natal (novembro a 6 de janeiro), Carnaval e Páscoa: cores, enfeites e a mascote mascarada." checked={s.seasonalThemes} onChange={(v) => app.updateSettings({ seasonalThemes: v })} />

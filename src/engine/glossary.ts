@@ -141,6 +141,11 @@ export interface Glossary {
   expressions(text: string): GlossEntry[];
   /** Entrada de um item de vocabulário pelo ID. */
   byId(id: string): GlossEntry | undefined;
+  /**
+   * Ao contrário: palavras neerlandesas para uma palavra portuguesa de `text` (posição `index` em wordsOf(text)).
+   * Prefere expressões portuguesas de várias palavras («bom dia») e as palavras que estão em `target` (a resposta).
+   */
+  lookupPt(text: string, index: number, target?: string): string[];
   size: number;
 }
 
@@ -188,11 +193,46 @@ export function buildGlossary(items: readonly GlossSource[]): Glossary {
     seenPhrase.add(key);
     phrases.push({ words, entry: { id: it.id, headword: it.article ? `${it.article} ${it.nl}` : it.nl, pt: it.pt, note: it.note } });
   }
+  // Índice inverso (português → neerlandês): palavras e expressões curtas das traduções.
+  const ptPhrases = new Map<string, string[]>();
+  for (const it of items) {
+    const nl = it.nl.replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    if (!nl || /[…/|]/.test(nl)) continue;
+    for (const raw of it.pt) {
+      for (const alt of raw.replace(/\s*\([^)]*\)/g, '').split(/\s*[/;,]\s*/)) {
+        const w = wordsOf(alt);
+        if (!w.length || w.length > 4) continue;
+        const key = w.join(' ');
+        const list = ptPhrases.get(key) ?? [];
+        if (!list.includes(nl) && list.length < 6) list.push(nl);
+        ptPhrases.set(key, list);
+      }
+    }
+  }
+  const ptKeys = (w: string) => [w, w.replace(/ns$/, 'm'), w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/as$/, 'o'), w.replace(/a$/, 'o')];
   const ids = new Map<string, GlossEntry>();
   for (const it of items) if (it.id && !ids.has(it.id)) ids.set(it.id, { id: it.id, headword: it.article ? `${it.article} ${it.nl}` : it.nl, pt: it.pt, note: it.note });
   return {
     size: index.size,
     byId: (id: string) => ids.get(id),
+    lookupPt(text: string, index: number, target?: string): string[] {
+      const t = wordsOf(text);
+      const tgt = new Set(wordsOf(target ?? '').flatMap((w) => lemmaCandidates(w)));
+      const inTarget = (nl: string) => wordsOf(nl).every((w) => tgt.has(w));
+      // Expressões mais compridas primeiro, que incluam a palavra tocada.
+      for (let len = 4; len >= 1; len--) {
+        for (let start = Math.max(0, index - len + 1); start <= index && start + len <= t.length; start++) {
+          const phrase = t.slice(start, start + len);
+          const hits = (len === 1 ? ptKeys(phrase[0]!) : [phrase.join(' ')]).flatMap((k) => ptPhrases.get(k) ?? []);
+          if (!hits.length) continue;
+          const uniq = [...new Set(hits)];
+          const good = target ? uniq.filter(inTarget) : uniq;
+          if (len > 1 && target && !good.length) continue;
+          return (good.length ? good : uniq).slice(0, 3);
+        }
+      }
+      return [];
+    },
     expressions(text: string): GlossEntry[] {
       const t = wordsOf(text);
       const found: GlossEntry[] = [];

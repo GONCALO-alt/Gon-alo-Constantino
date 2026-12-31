@@ -43,6 +43,8 @@ export interface UserSettings {
   seasonalThemes: boolean;
   /** Exercício «Palavra nova» (com o significado à vista) antes do primeiro exercício com uma palavra nunca acertada. */
   introNewWords: boolean;
+  /** Estilo Duolingo: mais frases com peças, «Palavra nova» com escolha e 3 níveis por lição. */
+  duolingoStyle?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Omit<UserSettings, 'id'> = {
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: Omit<UserSettings, 'id'> = {
   reducedMotion: false,
   seasonalThemes: true,
   introNewWords: true,
+  duolingoStyle: true,
 };
 
 export interface LessonProgress {
@@ -71,6 +74,15 @@ export interface LessonProgress {
   bestAccuracy: number; // 0–1
   timesCompleted: number;
   xpEarned: number;
+  /** Níveis feitos (lições com vários níveis). Sem valor = registo antigo: a lição conta como completa. */
+  levelsDone?: number;
+  /** Níveis que a lição tem (1 se não tiver níveis). */
+  levelsRequired?: number;
+}
+
+/** A lição está completa (todos os níveis feitos)? */
+export function isLessonDone(p: Pick<LessonProgress, 'levelsDone' | 'levelsRequired'>): boolean {
+  return p.levelsDone === undefined || p.levelsDone >= (p.levelsRequired ?? 1);
 }
 
 export interface ExerciseAttempt {

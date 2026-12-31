@@ -21,7 +21,7 @@ beforeEach(async () => {
   try { localStorage.clear(); } catch { /* sem armazenamento */ }
   await repo.deleteAllData();
   // A maior parte dos testes vai direto aos exercícios da lição; o exercício «Palavra nova» tem testes próprios.
-  await repo.saveSettings({ ...(await repo.getSettings()), introNewWords: false });
+  await repo.saveSettings({ ...(await repo.getSettings()), introNewWords: false, duolingoStyle: false });
   contentRepo.clear();
   vi.stubGlobal('fetch', (url: string) => fetcher(url));
   vi.stubGlobal('scrollTo', () => {});
@@ -684,4 +684,16 @@ describe('revisão', () => {
     expect(await screen.findByRole('button', { name: 'Não me lembro' })).toBeTruthy();
     expect(screen.getByRole('progressbar')).toBeTruthy();
   });
+});
+
+describe('estilo Duolingo (na interface)', () => {
+  it('a lição mostra o nível e a «Palavra nova» tem três significados para escolher', async () => {
+    await repo.saveSettings({ ...(await repo.getSettings()), introNewWords: true, duolingoStyle: true });
+    await go('#/licao/s1-u01-l001');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Verificar' }, { timeout: 5000 });
+    expect(document.body.innerHTML).toContain('Nível 1/3');
+    expect(screen.getByText(/Palavra nova/)).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+  }, 30_000);
 });

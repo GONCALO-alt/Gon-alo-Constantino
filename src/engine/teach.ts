@@ -277,13 +277,13 @@ export function wordsToIntroduce(ex: Exercise, unseen: readonly NewWordSource[],
  * «traduza esta palavra», com a palavra sublinhada a pontilhado (tocar = ver o significado).
  * Assim nenhuma pergunta usa uma palavra que o aluno nunca pôde ver traduzida.
  */
-export function withIntroExercises(exercises: readonly Exercise[], unseen: readonly NewWordSource[]): Exercise[] {
+export function withIntroExercises(exercises: readonly Exercise[], unseen: readonly NewWordSource[], pool: readonly Pick<NewWordSource, 'id' | 'pt'>[] = []): Exercise[] {
   const introduced = new Set<string>();
   const out: Exercise[] = [];
   for (const ex of exercises) {
     for (const w of wordsToIntroduce(ex, unseen, introduced)) {
       introduced.add(w.id);
-      if (!ex.id.startsWith('intro-')) out.push(buildIntroExercise(w));
+      if (!ex.id.startsWith('intro-')) out.push(buildIntroExercise(w, pool));
     }
     out.push(ex);
   }

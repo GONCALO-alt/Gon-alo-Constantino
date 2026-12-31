@@ -147,11 +147,36 @@ export function buildReviewExercise(item: ReviewVocab, pool: readonly ReviewVoca
  * para português. A palavra aparece sublinhada a pontilhado — tocando nela vê-se o significado —
  * por isso o aluno nunca tem de adivinhar uma palavra que ainda não viu.
  */
-export function buildIntroExercise(item: Pick<ReviewVocab, 'id' | 'nl' | 'pt' | 'article' | 'note'>): Exercise {
+type IntroWord = Pick<ReviewVocab, 'id' | 'nl' | 'pt' | 'article' | 'note'>;
+export function buildIntroExercise(item: IntroWord, pool: readonly Pick<ReviewVocab, 'id' | 'pt'>[] = []): Exercise {
   const head = item.article ? `${item.article} ${item.nl}` : item.nl;
   // Traduções sem notas (algumas traduções têm notas partidas entre elementos: «cortar (cabelo», «com tesoura)»).
   const answers = [...new Set(item.pt.map(cleanPt).filter((a) => a && !/[()]/.test(a)))];
   if (!answers.length) answers.push(cleanPt(item.pt[0]!).replace(/[()]/g, ''));
+  // Como no Duolingo: «Palavra nova» — a palavra em destaque e três significados para escolher.
+  const correct = answers[0]!;
+  const taken = new Set(item.pt.map(cleanPt).map((t) => t.toLowerCase()));
+  const distractors: string[] = [];
+  for (const p of shuffle(pool, seededRandom(item.id.length * 131 + item.nl.length))) {
+    if (p.id === item.id || p.pt.some((t) => item.pt.includes(t))) continue;
+    const t = cleanPt(p.pt[0]!);
+    if (!t || /[()]/.test(t) || taken.has(t.toLowerCase())) continue;
+    taken.add(t.toLowerCase());
+    distractors.push(t);
+    if (distractors.length === 2) break;
+  }
+  if (distractors.length === 2) {
+    const opts = shuffle([{ text: correct, correct: true }, ...distractors.map((text) => ({ text, correct: false }))], seededRandom(item.id.length + 7));
+    return {
+      id: `intro-${item.id}`,
+      type: 'multipleChoice',
+      instruction: 'O que significa esta palavra?',
+      prompt: head.charAt(0).toUpperCase() + head.slice(1),
+      options: opts.map((o, i) => ({ id: 'abc'[i]!, ...o })),
+      explanation: `${head} = ${answers.join(', ')}${item.note ? `. ${item.note}` : ''}`,
+      vocabRefs: [item.id],
+    };
+  }
   return {
     id: `intro-${item.id}`,
     type: 'translate',

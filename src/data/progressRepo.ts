@@ -3,7 +3,7 @@
  * corre numa única transação: ou fica tudo gravado, ou nada.
  */
 import {
-  DEFAULT_SETTINGS, LOCAL_USER_ID,
+  DEFAULT_SETTINGS, LOCAL_USER_ID, isLessonDone,
   type Achievement, type DailyStat, type ExerciseAttempt, type LessonProgress, type ReviewSchedule,
   type SavedWord, type StudySession, type UserProfile, type UserSettings,
 } from '../domain/progress.ts';
@@ -43,7 +43,14 @@ export async function getAllLessonProgress(): Promise<LessonProgress[]> {
 }
 
 export async function getCompletedLessonIds(): Promise<Set<string>> {
-  return new Set(await (await getDB()).getAllKeys('lessonProgress'));
+  const all = await (await getDB()).getAll('lessonProgress');
+  return new Set(all.filter(isLessonDone).map((p) => p.lessonId));
+}
+
+/** Lições começadas mas com níveis por fazer: ID → níveis feitos. */
+export async function getLessonLevels(): Promise<Map<string, number>> {
+  const all = await (await getDB()).getAll('lessonProgress');
+  return new Map(all.filter((p) => !isLessonDone(p)).map((p) => [p.lessonId, p.levelsDone ?? 0]));
 }
 
 export async function getAllReviews(): Promise<ReviewSchedule[]> {
@@ -113,6 +120,8 @@ export interface LessonCompletion {
   xp: number;
   startedAt: number;
   endedAt: number;
+  /** Níveis que a lição tem (por omissão 1). Cada conclusão faz um nível. */
+  levels?: number;
 }
 
 /** Conta unidades concluídas a partir das lições concluídas (depende do índice de conteúdo). */
@@ -147,7 +156,12 @@ export async function recordLessonCompletion(c: LessonCompletion, countUnits: Un
   const accuracy = c.answers.length ? correct / c.answers.length : 1;
 
   const prev = await tx.objectStore('lessonProgress').get(c.lessonId);
+  const required = c.levels ?? 1;
+  // Registo antigo (sem níveis) ou lição já completa: continua completa.
+  const prevDone = !prev ? 0 : isLessonDone(prev) ? required : (prev.levelsDone ?? 0);
   await tx.objectStore('lessonProgress').put({
+    levelsDone: Math.min(required, prevDone + 1),
+    levelsRequired: required,
     lessonId: c.lessonId,
     unitId: c.unitId,
     completedAt: iso,
@@ -285,7 +299,7 @@ type AnyTx = { objectStore(name: 'achievements' | 'lessonProgress' | 'reviews' |
 async function checkAchievements(tx: AnyTx, profile: UserProfile, countUnits: UnitCounter): Promise<AchievementDef[]> {
   const achStore = tx.objectStore('achievements');
   const already = new Set<string>((await achStore.getAllKeys()) as string[]);
-  const progress = (await tx.objectStore('lessonProgress').getAll()) as LessonProgress[];
+  const progress = ((await tx.objectStore('lessonProgress').getAll()) as LessonProgress[]).filter(isLessonDone);
   const reviews = (await tx.objectStore('reviews').getAll()) as ReviewSchedule[];
   const sessions = (await tx.objectStore('sessions').getAll()) as StudySession[];
   const ctx = {

@@ -794,3 +794,13 @@ button.trail-chest { border: 0; cursor: default; font: inherit; }
 .trail-review { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .trail-review-label { font-weight: 700; color: var(--muted); }
 a.unit-review { text-decoration: none; }
+
+/* Níveis de cada círculo (como no Duolingo: o círculo completa-se depois de todos os níveis) */
+.level-badge { display: flex; gap: 4px; margin-top: 6px; }
+.level-badge i, .level-progress span { width: 18px; height: 6px; border-radius: 99px; background: var(--line); }
+.level-badge i.done, .level-progress span.done { background: #f0b400; }
+.level-progress { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 12px; }
+.level-progress span { width: 44px; height: 10px; }
+.level-progress p { flex-basis: 100%; text-align: center; margin: 6px 0 0; }
+.intro-word { font-size: 1.6rem; font-weight: 800; }
+.new-word-tag { text-transform: uppercase; letter-spacing: .03em; }

@@ -44,8 +44,16 @@ async function answerIntros(page) {
     await page.getByRole('button', { name: /^Tradução de/ }).first().click();
     const meaning = (await page.locator('.gloss-card .gloss-meaning').first().textContent()).trim();
     await page.getByRole('button', { name: /^Tradução de/ }).first().click(); // fecha o balão
-    if (await page.getByRole('button', { name: 'Usar o teclado' }).count()) await page.getByRole('button', { name: 'Usar o teclado' }).click();
-    await page.getByRole('textbox').fill(meaning);
+    // Estilo Duolingo: três significados para escolher; estilo clássico: escrever o significado.
+    const radios = page.getByRole('radio');
+    if (await radios.count()) {
+      const names = await radios.allTextContents();
+      const k = names.findIndex((n) => meaning.toLowerCase().startsWith(n.trim().toLowerCase()) || n.trim().toLowerCase().startsWith(meaning.toLowerCase()));
+      await radios.nth(Math.max(0, k)).click();
+    } else {
+      if (await page.getByRole('button', { name: 'Usar o teclado' }).count()) await page.getByRole('button', { name: 'Usar o teclado' }).click();
+      await page.getByRole('textbox').fill(meaning);
+    }
     await page.getByRole('button', { name: 'Verificar' }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.waitForTimeout(250);
@@ -80,7 +88,9 @@ try {
     await page.getByRole('button', { name: 'Verificar' }).waitFor();
     check(await page.locator('[data-exercise-id^="intro-"]').count() === 1, `${vp.name}: «traduza esta palavra» antes de a usar`);
     await answerIntros(page);
-    await page.getByRole('radio', { name: /hoi/ }).click();
+    // Estilo Duolingo: a 1.ª pergunta de escolha passou a frase com peças («Tot straks» → «Até já»).
+    check(await page.getByText('Escreva esta frase em português.').count() === 1, `${vp.name}: frase com peças (estilo Duolingo)`);
+    for (const w of ['Até', 'já']) await page.getByRole('button', { name: `Acrescentar ${w}`, exact: true }).click();
     await page.getByRole('button', { name: 'Verificar' }).click();
     await page.getByRole('status').waitFor();
     check((await page.getByRole('status').textContent()).match(/Certo|Muito bem|Exatamente|Correto/), `${vp.name}: feedback de resposta certa`);
@@ -90,6 +100,7 @@ try {
     await answerIntros(page);
     // Tradução com peças (como num jogo de palavras); o teste usou o teclado nos exercícios de apresentação.
     if (await page.getByRole('button', { name: 'Usar peças' }).count()) await page.getByRole('button', { name: 'Usar peças' }).click();
+    await page.getByRole('button', { name: 'Acrescentar Adeus', exact: true }).waitFor();
     for (const w of ['Adeus']) await page.getByRole('button', { name: `Acrescentar ${w}`, exact: true }).click();
     check(await page.getByRole('button', { name: 'Verificar' }).isEnabled(), `${vp.name}: tradução com peças`);
     await noHorizontalScroll(page, `${vp.name} / tradução com peças`);
