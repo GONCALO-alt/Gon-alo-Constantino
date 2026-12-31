@@ -17,7 +17,10 @@ interface DOState { storage: Storage }
 interface DONamespace { idFromName(name: string): unknown; get(id: unknown): { fetch(req: Request | string, init?: RequestInit): Promise<Response> } }
 interface Env { ASSETS: { fetch(req: Request): Promise<Response> }; REMINDERS: DONamespace }
 
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+// A app pode estar noutro endereço (cópia em ZIP): os pedidos de lembretes aceitam-se de qualquer origem.
+// Não há dados de conta: cada pedido só mexe na inscrição de notificações que traz.
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' };
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
 
 async function keyOf(endpoint: string): Promise<string> {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint)));
@@ -103,7 +106,10 @@ const reminders = (env: Env) => env.REMINDERS.get(env.REMINDERS.idFromName('main
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
-    if (url.pathname.startsWith('/api/push/')) return reminders(env).fetch(req);
+    if (url.pathname.startsWith('/api/push/')) {
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+      return reminders(env).fetch(req);
+    }
     return env.ASSETS.fetch(req);
   },
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {

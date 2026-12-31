@@ -87,6 +87,11 @@ describe('Worker dos lembretes', () => {
     const { publicKey } = await (await call('/api/push/key')).json() as { publicKey: string };
     expect(fromB64url(publicKey)).toHaveLength(65);
     expect(await (await call('/')).text()).toBe('app');
+    // A app pode estar noutro endereço (cópia em ZIP): os pedidos de outra origem são aceites.
+    const pre = await worker.fetch(new Request('https://app.example/api/push/subscribe', { method: 'OPTIONS' }), env);
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect((await call('/api/push/key')).headers.get('Access-Control-Allow-Origin')).toBe('*');
 
     const ua = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
     const sub = { endpoint: 'https://push.example/abc', keys: { p256dh: b64url(await crypto.subtle.exportKey('raw', ua.publicKey)), auth: b64url(crypto.getRandomValues(new Uint8Array(16))) } };

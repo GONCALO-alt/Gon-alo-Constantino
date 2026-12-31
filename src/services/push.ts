@@ -4,7 +4,23 @@
  * Enviado ao servidor: a inscrição de notificações do navegador, a hora escolhida, o fuso horário
  * e o dia em que estudou (para não lembrar quem já estudou). Mais nada.
  */
+import { APP_CONFIG } from '../config/app.ts';
 import { isIOS, isStandalone } from './offline.ts';
+
+/** Endereço do servidor: o da própria app se tiver um; senão, o servidor configurado (dutchpatch). */
+let base: string | null = null;
+async function hasServer(prefix: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${prefix}api/push/key`, { cache: 'no-store' });
+    return res.ok && (res.headers.get('content-type') ?? '').includes('json');
+  } catch { return false; }
+}
+async function serverBase(): Promise<string | null> {
+  if (base !== null) return base;
+  if (await hasServer('')) base = '';
+  else if (APP_CONFIG.pushServer && await hasServer(APP_CONFIG.pushServer.replace(/\/?$/, '/'))) base = APP_CONFIG.pushServer.replace(/\/?$/, '/');
+  return base;
+}
 
 export type PushSupport = 'ok' | 'install' | 'browser' | 'server';
 
@@ -14,7 +30,7 @@ const b64ToBytes = (s: string) => {
 };
 
 async function post(path: string, body: unknown): Promise<Response> {
-  return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return fetch(((await serverBase()) ?? '') + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 /** O que falta para os lembretes funcionarem neste dispositivo. */
@@ -22,11 +38,7 @@ export async function pushSupport(): Promise<PushSupport> {
   if (typeof window === 'undefined') return 'browser';
   if (isIOS() && !isStandalone()) return 'install';
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'browser';
-  try {
-    const res = await fetch('api/push/key', { cache: 'no-store' });
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return 'server';
-  } catch { return 'server'; }
-  return 'ok';
+  return (await serverBase()) === null ? 'server' : 'ok';
 }
 
 async function currentSubscription(): Promise<PushSubscription | null> {
@@ -39,7 +51,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 export async function enableReminders(hour: number): Promise<string | null> {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return 'As notificações não foram autorizadas. Pode autorizá-las nas definições do telemóvel (Notificações → DutchPath).';
-  const { publicKey } = await (await fetch('api/push/key', { cache: 'no-store' })).json() as { publicKey: string };
+  const { publicKey } = await (await fetch(`${(await serverBase()) ?? ''}api/push/key`, { cache: 'no-store' })).json() as { publicKey: string };
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
