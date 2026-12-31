@@ -11,7 +11,7 @@ import { configureSounds, playSound } from '../../services/sounds.ts';
 import { canRecognizeSpeech } from '../../services/speechRecognition.ts';
 import { canPromptInstall, getOfflineState, isIOS, isStandalone, promptInstall, subscribeOffline } from '../../services/offline.ts';
 import { APP_CONFIG } from '../../config/app.ts';
-import { disableReminders, enableReminders, pushSupport, testReminder, type PushSupport } from '../../services/push.ts';
+import { disableReminders, enableReminders, localTestNotification, pushSupport, testReminder, type PushSupport } from '../../services/push.ts';
 import { useAppData } from '../AppState.tsx';
 import { Card, formatMinutes, Icon } from '../components/common.tsx';
 import { href } from '../router.ts';
@@ -420,7 +420,7 @@ function Reminders() {
             <span className="small"><strong>✓ Ativas neste dispositivo</strong></span>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => {
               setMsg((await testReminder()) ? 'Notificação de teste enviada: deve chegar em segundos.' : 'Não foi possível enviar o teste. Desative e volte a ativar as notificações.');
-            }}>Enviar teste</button>
+            }}>Teste pelo servidor</button>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void turn(false)}>Desativar</button>
           </>
         ) : (
@@ -432,6 +432,9 @@ function Reminders() {
             else setMsg(reasonText(now));
           }}>{busy ? 'A ativar…' : 'Ativar notificações'}</button>
         )}
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => {
+          try { setMsg(await localTestNotification()); } catch (e) { setMsg(`Não foi possível mostrar a notificação: ${(e as Error).message}`); }
+        }}>Testar notificação</button>
       </div>
       {msg && <p className="small" role="status">{msg}</p>}
       <p className="muted small">Fica guardada na sua conta Cloudflare apenas a inscrição de notificações deste dispositivo, a hora e o fuso horário.</p>

@@ -71,3 +71,27 @@ export async function markStudiedToday(date: string): Promise<void> {
     if (sub) await post('api/push/studied', { endpoint: sub.endpoint, date });
   } catch { /* sem internet: não faz mal */ }
 }
+
+/**
+ * Teste local: pede autorização (se ainda não houver) e mostra já uma notificação neste dispositivo,
+ * sem passar pelo servidor. Devolve uma mensagem para o aluno.
+ */
+export async function localTestNotification(): Promise<string> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return isIOS() && !isStandalone()
+      ? 'No iPhone, as notificações só funcionam com a app no ecrã principal: abra a app a partir do ícone.'
+      : 'Este navegador não suporta notificações.';
+  }
+  const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+  if (perm !== 'granted') return 'As notificações estão bloqueadas. Autorize-as em Definições do iPhone → Notificações → DutchPath.';
+  const options = { body: 'Funciona! É assim que vão aparecer os lembretes. Tot straks! 👋', icon: 'icons/icon-192.png', tag: 'dutchpath-test' };
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+  try {
+    if (!reg) throw new Error('sem service worker');
+    await reg.showNotification('🇳🇱 Teste do DutchPath', options);
+  } catch {
+    // Alguns navegadores (computador) só mostram notificações diretamente pela página.
+    new Notification('🇳🇱 Teste do DutchPath', options);
+  }
+  return 'Notificação de teste mostrada. Se não a viu, confirme que o modo «Não incomodar» está desligado.';
+}
